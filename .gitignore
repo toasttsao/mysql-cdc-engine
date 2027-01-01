@@ -1,0 +1,13 @@
+# Rust 编译产物
+/target
+
+# 执行期资料（checkpoint + CDC 输出）
+/data
+*.jsonl
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

@@ -1,0 +1,48 @@
+[mysql]
+# MySQL connection URL
+url = "mysql://cdc:cdcpassword@mysql:3306"
+# Must be unique among all replication clients on the same MySQL server
+server_id = 10001
+# GTID-based replication (recommended: reliable resume across reconnects)
+use_gtid = true
+
+[engine]
+heartbeat_interval_secs = 5
+read_timeout_secs = 60
+reconnect_min_delay_secs = 1
+reconnect_max_delay_secs = 60
+checkpoint_flush_interval_secs = 5
+checkpoint_path = "data/checkpoint.json"
+
+[filter]
+# Only capture the shop database
+databases = ["shop"]
+tables = []
+
+# === Sinks: broadcast every change event to ALL configured sinks ===
+
+# 1) File (JSONL) — always useful for debugging
+[[sink]]
+type = "file"
+path = "data/cdc-events.jsonl"
+buffer_flush_events = 100
+
+# 2) MongoDB — one collection per table, upsert by primary key
+# [[sink]]
+# type = "mongo"
+# url = "mongodb://mongo:27017"
+# database = "recs"
+
+# 3) ClickHouse — auto-creates ReplacingMergeTree tables
+# [[sink]]
+# type = "clickhouse"
+# url = "http://clickhouse:8123"
+# database = "recs"
+# user = "default"
+# password = ""
+
+# 4) Target MySQL — must mirror source schema
+# [[sink]]
+# type = "mysql"
+# url = "mysql://user:pass@target-host:3306"
+# database = "recs"
