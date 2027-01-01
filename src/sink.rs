@@ -110,3 +110,59 @@ impl Sink for FileSink {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_event(id: i64) -> ChangeEvent {
+        ChangeEvent::insert(
+            "recs",
+            "products",
+            &["id".to_string()],
+            serde_json::json!({ "id": id, "name": "p" }),
+            1000,
+            None,
+            "mysql-bin.000001",
+            4,
+        )
+    }
+
+    #[tokio::test]
+    async fn file_sink_buffers_then_flushes_at_threshold() {
+        let dir = std::env::temp_dir().join("cdc_test_filesink");
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("events.jsonl");
+        let path_str = path.to_string_lossy().to_string();
+
+        let mut sink = FileSink::new(&path_str, 2).unwrap();
+        sink.emit(&sample_event(1)).await.unwrap();
+        // below threshold: nothing written yet
+        assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), "");
+        sink.emit(&sample_event(2)).await.unwrap();
+        // reached threshold: both events flushed
+        let contents = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(contents.lines().count(), 2);
+        assert!(contents.contains("\"id\":1"));
+        assert!(contents.contains("\"id\":2"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn file_sink_flush_writes_pending() {
+        let dir = std::env::temp_dir().join("cdc_test_filesink2");
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("events.jsonl");
+        let path_str = path.to_string_lossy().to_string();
+
+        let mut sink = FileSink::new(&path_str, 100).unwrap();
+        sink.emit(&sample_event(7)).await.unwrap();
+        sink.flush().await.unwrap();
+        let contents = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(contents.lines().count(), 1);
+        assert!(contents.contains("\"id\":7"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

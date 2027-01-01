@@ -130,3 +130,51 @@ pub async fn fetch_table_meta(
         column_types: Vec::new(), // filled by engine from TABLE_MAP event
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn register_and_resolve_table_id() {
+        let mut reg = SchemaRegistry::new();
+        reg.register(4, "recs", "products");
+        let r = reg.resolve(4).unwrap();
+        assert_eq!(r.database, "recs");
+        assert_eq!(r.table, "products");
+        assert!(reg.resolve(99).is_none());
+    }
+
+    #[test]
+    fn clear_drops_id_map_but_keeps_meta() {
+        let mut reg = SchemaRegistry::new();
+        reg.register(4, "recs", "products");
+        reg.store_meta(TableMeta {
+            database: "recs".into(),
+            table: "products".into(),
+            columns: vec!["id".into(), "name".into()],
+            pk_columns: vec!["id".into()],
+            column_types: vec![],
+        });
+        reg.clear();
+        assert!(reg.resolve(4).is_none());
+        // meta cache survives reconnect
+        assert!(reg.meta("recs", "products").is_some());
+    }
+
+    #[test]
+    fn needs_meta_detects_ddl_column_change() {
+        let mut reg = SchemaRegistry::new();
+        assert!(reg.needs_meta("recs", "products", 2));
+        reg.store_meta(TableMeta {
+            database: "recs".into(),
+            table: "products".into(),
+            columns: vec!["id".into(), "name".into()],
+            pk_columns: vec!["id".into()],
+            column_types: vec![],
+        });
+        assert!(!reg.needs_meta("recs", "products", 2));
+        // column count changed -> DDL suspected, refetch
+        assert!(reg.needs_meta("recs", "products", 3));
+    }
+}

@@ -137,3 +137,81 @@ fn default_checkpoint_path() -> String {
 fn default_buffer_events() -> usize {
     100
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BASE: &str =
+        "[mysql]\nurl = \"mysql://cdc:pass@localhost:3306\"\nserver_id = 10001\n";
+
+    #[test]
+    fn parses_single_file_sink_with_defaults() {
+        let toml = format!("{BASE}\n[[sink]]\ntype = \"file\"\npath = \"data/events.jsonl\"\n");
+        let cfg: AppConfig = toml::from_str(&toml).unwrap();
+        assert_eq!(cfg.mysql.server_id, 10001);
+        assert!(cfg.mysql.use_gtid);
+        assert_eq!(cfg.sink.len(), 1);
+        match &cfg.sink[0] {
+            SinkConfig::File {
+                path,
+                buffer_flush_events,
+            } => {
+                assert_eq!(path, "data/events.jsonl");
+                assert_eq!(*buffer_flush_events, 100);
+            }
+            other => panic!("expected file sink, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_multiple_sinks_broadcast() {
+        let toml = format!(
+            "{BASE}\n[[sink]]\ntype = \"stdout\"\n\n\
+             [[sink]]\ntype = \"mongo\"\nurl = \"mongodb://localhost:27017\"\ndatabase = \"recs\"\n\n\
+             [[sink]]\ntype = \"clickhouse\"\nurl = \"http://localhost:8123\"\ndatabase = \"recs\"\n"
+        );
+        let cfg: AppConfig = toml::from_str(&toml).unwrap();
+        assert_eq!(cfg.sink.len(), 3);
+        assert!(matches!(cfg.sink[0], SinkConfig::Stdout));
+        assert!(matches!(cfg.sink[1], SinkConfig::Mongo { .. }));
+        assert!(matches!(cfg.sink[2], SinkConfig::ClickHouse { .. }));
+    }
+
+    #[test]
+    fn engine_and_filter_defaults() {
+        let toml = format!("{BASE}\n[[sink]]\ntype = \"stdout\"\n");
+        let cfg: AppConfig = toml::from_str(&toml).unwrap();
+        assert_eq!(cfg.engine.heartbeat_interval_secs, 5);
+        assert_eq!(cfg.engine.reconnect_max_delay_secs, 60);
+        assert_eq!(cfg.engine.checkpoint_path, "data/checkpoint.json");
+        assert!(cfg.filter.databases.is_empty());
+        assert!(cfg.filter.tables.is_empty());
+    }
+
+    #[test]
+    fn filter_allows_logic() {
+        let f = FilterConfig {
+            databases: vec!["recs".to_string()],
+            tables: vec![],
+        };
+        assert!(f.allows("recs", "products"));
+        assert!(!f.allows("other", "products"));
+        assert!(f.allows_db("recs"));
+        assert!(!f.allows_db("other"));
+
+        let f = FilterConfig {
+            databases: vec![],
+            tables: vec!["products".to_string()],
+        };
+        assert!(f.allows("anydb", "products"));
+        assert!(!f.allows("anydb", "members"));
+    }
+
+    #[test]
+    fn empty_filter_allows_everything() {
+        let f = FilterConfig::default();
+        assert!(f.allows("any_db", "any_table"));
+        assert!(f.allows_db("any_db"));
+    }
+}

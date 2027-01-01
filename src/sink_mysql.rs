@@ -99,7 +99,7 @@ impl Sink for MySqlSink {
             });
         } else {
             let columns: Vec<String> = map.keys().cloned().collect();
-            let values: Vec<Option<String>> = map.values().map(|v| json_to_sql_string(v)).collect();
+            let values: Vec<Option<String>> = map.values().map(json_to_sql_string).collect();
             self.pending.push(PendingChange::Upsert {
                 table: event.table.clone(),
                 columns,

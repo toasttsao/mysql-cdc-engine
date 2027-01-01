@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments)]
+
 use mysql_binlog_connector_rust::{
     column::column_value::ColumnValue, event::row_event::RowEvent,
 };
@@ -266,5 +268,52 @@ mod tests {
         let json = row_to_json(&row, Some(&["id".to_string(), "name".to_string()]));
         assert_eq!(json["id"], serde_json::json!(1));
         assert_eq!(json["name"], serde_json::json!("x"));
+    }
+
+    #[test]
+    fn stringify_json_columns_encodes_nested() {
+        let row = serde_json::json!({
+            "id": 1,
+            "meta": {"a": 1},
+            "tags": ["x", "y"]
+        });
+        let out = stringify_json_columns(&row);
+        assert_eq!(out["id"], serde_json::json!(1));
+        assert_eq!(out["meta"], serde_json::json!("{\"a\":1}"));
+        assert_eq!(out["tags"], serde_json::json!("[\"x\",\"y\"]"));
+    }
+
+    #[test]
+    fn change_event_operations() {
+        let pk = vec!["id".to_string()];
+        let before = serde_json::json!({"id": 1, "v": 1});
+        let after = serde_json::json!({"id": 1, "v": 2});
+
+        let ins = ChangeEvent::insert("db", "t", &pk, after.clone(), 10, None, "f", 1);
+        assert_eq!(ins.op, "insert");
+        assert!(ins.before.is_none());
+        assert!(ins.after.is_some());
+
+        let upd = ChangeEvent::update("db", "t", &pk, before.clone(), after.clone(), 10, None, "f", 1);
+        assert_eq!(upd.op, "update");
+        assert!(upd.before.is_some());
+        assert!(upd.after.is_some());
+
+        let del = ChangeEvent::delete("db", "t", &pk, before, 10, None, "f", 1);
+        assert_eq!(del.op, "delete");
+        assert!(del.before.is_some());
+        assert!(del.after.is_none());
+
+        let ddl = ChangeEvent::ddl("db", "ALTER TABLE t ADD COLUMN c INT", 10, None, "f", 1);
+        assert_eq!(ddl.op, "ddl");
+        assert_eq!(ddl.sql.unwrap(), "ALTER TABLE t ADD COLUMN c INT");
+    }
+
+    #[test]
+    fn timestamp_converts_to_datetime_string() {
+        // 2024-01-01 00:00:00 UTC
+        let micros = 1_704_067_200_000_000i64;
+        let v = column_value_to_json(&ColumnValue::Timestamp(micros));
+        assert_eq!(v, serde_json::json!("2024-01-01 00:00:00.000"));
     }
 }

@@ -221,7 +221,7 @@ WHERE _cdc_op != 3;        -- 排除已刪除
 ## 測試
 
 ```bash
-cargo test        # 單元測試（GTID 解析等）
+cargo test        # 單元測試（config / checkpoint / schema / sink / converter / GTID）
 ```
 
 端到端測試見上方「方式 A：Docker」。

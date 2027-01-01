@@ -70,7 +70,10 @@ impl GtidSet {
         *entry = merged;
     }
 
-    pub fn to_string(&self) -> String {
+}
+
+impl std::fmt::Display for GtidSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut parts = Vec::new();
         for (uuid, ivs) in &self.intervals {
             let iv_strs: Vec<String> = ivs
@@ -85,7 +88,7 @@ impl GtidSet {
                 .collect();
             parts.push(format!("{uuid}:{}", iv_strs.join(":")));
         }
-        parts.join(",")
+        write!(f, "{}", parts.join(","))
     }
 }
 

@@ -3,23 +3,12 @@ use std::path::{Path, PathBuf};
 
 use crate::gtid::GtidSet;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CheckpointData {
     pub gtid_set: String,
     pub binlog_file: String,
     pub binlog_pos: u32,
     pub updated_at: String,
-}
-
-impl Default for CheckpointData {
-    fn default() -> Self {
-        Self {
-            gtid_set: String::new(),
-            binlog_file: String::new(),
-            binlog_pos: 0,
-            updated_at: String::new(),
-        }
-    }
 }
 
 pub struct CheckpointStore {
@@ -69,10 +58,48 @@ impl CheckpointStore {
             std::fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_string_pretty(&self.data)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            .map_err(std::io::Error::other)?;
         let tmp = self.path.with_extension("tmp");
         std::fs::write(&tmp, json)?;
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_through_file() {
+        let dir = std::env::temp_dir().join("cdc_test_checkpoint");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("checkpoint.json");
+        let path_str = path.to_string_lossy().to_string();
+
+        let mut store = CheckpointStore::new(&path_str);
+        assert!(!store.has_checkpoint());
+        assert_eq!(store.binlog_pos(), 0);
+
+        let gtid = GtidSet::parse("36682cf3:1-5");
+        store.update(&gtid, "mysql-bin.000003", 1234);
+        store.flush().unwrap();
+
+        let store2 = CheckpointStore::new(&path_str);
+        assert!(store2.has_checkpoint());
+        assert_eq!(store2.binlog_file(), "mysql-bin.000003");
+        assert_eq!(store2.binlog_pos(), 1234);
+        assert_eq!(store2.gtid_set().to_string(), "36682cf3:1-5");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_file_is_empty_not_error() {
+        let path = std::env::temp_dir().join("cdc_test_checkpoint_missing.json");
+        let _ = std::fs::remove_file(&path);
+        let store = CheckpointStore::new(path.to_string_lossy().as_ref());
+        assert!(!store.has_checkpoint());
     }
 }

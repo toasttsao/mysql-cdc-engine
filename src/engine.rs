@@ -47,7 +47,7 @@ impl CdcEngine {
         if checkpoint.has_checkpoint() {
             info!(
                 "resuming from checkpoint: gtid_set=[{}] file={} pos={}",
-                gtid_set.to_string(),
+                gtid_set,
                 binlog_file,
                 binlog_pos
             );
