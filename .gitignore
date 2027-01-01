@@ -8,6 +8,9 @@
 # 真實設定檔（可能含密碼）；用 config.example.toml 當範本
 config.toml
 
+# 本機部署用、不上 GitHub
+docker-compose.yml
+
 # OS
 .DS_Store
 

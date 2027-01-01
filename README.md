@@ -36,21 +36,28 @@ Sink（可多組，同時運行）
 ### 方式 A：Docker
 
 ```bash
-# 1. 复制设定范本并编辑（填入你的来源 / 目标数据库）
+# 1. 複製設定範本並編輯（填入你的來源 / 目標資料庫）
 cp config.example.toml config.toml
 
-# 2. 启动 CDC engine（连接 config.toml 里设定的数据库）
-docker compose up -d --build
+# 2. 建 image
+docker build -t mysql-cdc-engine .
 
-# 3. 看日志
-docker compose logs -f cdc-engine
+# 3. 跑起來（連接 config.toml 裡設定的資料庫）
+docker run -d --name mysql-cdc-engine \
+  -v "$(pwd)/config.toml:/app/config.toml:ro" \
+  -v "$(pwd)/data:/app/data" \
+  --restart unless-stopped \
+  mysql-cdc-engine
 
-# 停止
-docker compose down
+# 看日誌
+docker logs -f mysql-cdc-engine
+
+# 停止並移除
+docker rm -f mysql-cdc-engine
 ```
 
-> compose 只跑 engine 本身，不捆绑数据库；连接哪些来源 / 目标完全由 `config.toml` 决定。
-> 变更结果去你设定的 sink 查看（如 `data/cdc-events.jsonl`、你的 MongoDB / ClickHouse）。
+> 連接哪些來源 / 目標完全由 `config.toml` 決定。
+> 變更結果去你設定的 sink 查看（如 `data/cdc-events.jsonl`、你的 MongoDB / ClickHouse）。
 
 ### 方式 B：直接執行（接你已有的 MySQL）
 
@@ -76,13 +83,13 @@ FLUSH PRIVILEGES;
 
 ```bash
 cargo build --release
-cp config.example.toml config.toml   # 然后编辑 config.toml（见下方设定参考）
+cp config.example.toml config.toml   # 然後編輯 config.toml（見下方設定參考）
 ./target/release/mysql-cdc-engine config.toml
 ```
 
 ## 設定參考
 
-> 以下基于 `config.example.toml`；复制成 `config.toml` 后填入你的值（`config.toml` 已被 `.gitignore` 忽略，不会 commit）。
+> 以下基於 `config.example.toml`；複製成 `config.toml` 後填入你的值（`config.toml` 已被 `.gitignore` 忽略，不會 commit）。
 
 ```toml
 [mysql]
@@ -144,7 +151,7 @@ database = "recs"
 CDC **只讀一台**，不要對所有節點都跑（否則同一筆變更會重複多次）。read replica 是給「應用讀流量」分流用的，不是給 CDC 用的。
 
 - 建議讀**一台 replica**（減輕主庫負擔），該 replica 需開 `log_replica_updates=ON` + GTID + ROW
-- 或直接讀主库
+- 或直接讀主庫
 - GTID 讓主備切換時能無縫續傳
 
 ## 輸出事件格式（JSONL，每行一個變更）

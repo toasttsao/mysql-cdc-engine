@@ -1,8 +1,8 @@
 # mysql-cdc-engine 設定範本
-# 用法：复制成 config.toml 後填入你的實際值（config.toml 已被 .gitignore 忽略，不會 commit）
+# 用法：複製成 config.toml 後填入你的實際值（config.toml 已被 .gitignore 忽略，不會 commit）
 
 [mysql]
-# 来源 MySQL（被捕获的数据库）
+# 來源 MySQL（被擷取的資料庫）
 # 格式：mysql://user:password@host:port
 url = "mysql://cdc:YOUR_PASSWORD@mysql-host:3306"
 # 同一台 MySQL 上所有 replication client 必須唯一；建議用高號段（避開主庫/replica 自己的 id）
@@ -20,30 +20,30 @@ checkpoint_flush_interval_secs = 5
 checkpoint_path = "data/checkpoint.json"
 
 [filter]
-# 空 = 全部；可指定只捕获特定 database / table
+# 空 = 全部；可指定只擷取特定 database / table
 databases = []
 tables = []
 
-# === Sink：每个变更事件广播到所有设定的 sink ===
-# 可接多组，全部同时运行；单一 sink 失败不影响其他
+# === Sink：每個變更事件廣播到所有設定的 sink ===
+# 可接多組，全部同時運行；單一 sink 失敗不影響其他
 
-# 1) file（JSONL，除错用）
+# 1) file（JSONL，除錯用）
 [[sink]]
 type = "file"
 path = "data/cdc-events.jsonl"
 buffer_flush_events = 100
 
-# 2) 标准输出
+# 2) 標準輸出
 # [[sink]]
 # type = "stdout"
 
-# 3) MongoDB：每表一个 collection，按主键 upsert
+# 3) MongoDB：每表一個 collection，按主鍵 upsert
 # [[sink]]
 # type = "mongo"
 # url = "mongodb://mongo-host:27017"
 # database = "your_db"
 
-# 4) ClickHouse：自动建 ReplacingMergeTree 表
+# 4) ClickHouse：自動建 ReplacingMergeTree 表
 # [[sink]]
 # type = "clickhouse"
 # url = "http://clickhouse-host:8123"
@@ -51,7 +51,7 @@ buffer_flush_events = 100
 # user = "default"
 # password = ""
 
-# 5) 目标 MySQL：目标表须 mirror 来源 schema（相同主键/唯一键）
+# 5) 目標 MySQL：目標表須 mirror 來源 schema（相同主鍵/唯一鍵）
 # [[sink]]
 # type = "mysql"
 # url = "mysql://user:password@target-host:3306"
