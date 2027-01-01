@@ -1,9 +1,12 @@
-# Rust 编译产物
+# Rust 編譯產物
 /target
 
-# 执行期资料（checkpoint + CDC 输出）
+# 執行期資料（checkpoint + CDC 輸出）
 /data
 *.jsonl
+
+# 真實設定檔（可能含密碼）；用 config.example.toml 當範本
+config.toml
 
 # OS
 .DS_Store

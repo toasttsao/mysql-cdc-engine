@@ -33,33 +33,24 @@ Sink（可多組，同時運行）
 
 ## 快速開始
 
-### 方式 A：Docker（最簡單，含測試用 MySQL + MongoDB + ClickHouse）
+### 方式 A：Docker
 
 ```bash
-# 一鍵啟動：MySQL 8.0（GTID）+ MongoDB 7 + ClickHouse 24.3 + CDC engine
+# 1. 复制设定范本并编辑（填入你的来源 / 目标数据库）
+cp config.example.toml config.toml
+
+# 2. 启动 CDC engine（连接 config.toml 里设定的数据库）
 docker compose up -d --build
 
-# 看 CDC engine 日誌
+# 3. 看日志
 docker compose logs -f cdc-engine
 
-# 測試：對 MySQL 做變更
-docker compose exec mysql mysql -uroot -prootpass --default-character-set=utf8mb4 shop -e "
-  INSERT INTO products (id, name, price, stock) VALUES (1, '測試', 100, 1);
-  UPDATE products SET stock = 0 WHERE id = 1;
-  DELETE FROM products WHERE id = 1;
-"
-
-# 看三個 sink 的結果
-cat data/cdc-events.jsonl                                    # file
-docker compose exec mongo mongosh --quiet recs --eval "db.products.find()"        # mongo
-docker compose exec clickhouse clickhouse-client --query \
-  "SELECT * FROM recs.products FINAL WHERE _cdc_op != 3"     # clickhouse
-
 # 停止
-docker compose down          # 加 -v 清掉資料 volume
+docker compose down
 ```
 
-> `config.docker.toml` 預設啟用 file + mongo + clickhouse + mysql 四個 sink。
+> compose 只跑 engine 本身，不捆绑数据库；连接哪些来源 / 目标完全由 `config.toml` 决定。
+> 变更结果去你设定的 sink 查看（如 `data/cdc-events.jsonl`、你的 MongoDB / ClickHouse）。
 
 ### 方式 B：直接執行（接你已有的 MySQL）
 
@@ -85,11 +76,13 @@ FLUSH PRIVILEGES;
 
 ```bash
 cargo build --release
-# 編輯 config.toml（見下方設定參考）
+cp config.example.toml config.toml   # 然后编辑 config.toml（见下方设定参考）
 ./target/release/mysql-cdc-engine config.toml
 ```
 
 ## 設定參考
+
+> 以下基于 `config.example.toml`；复制成 `config.toml` 后填入你的值（`config.toml` 已被 `.gitignore` 忽略，不会 commit）。
 
 ```toml
 [mysql]

@@ -17,8 +17,8 @@ WORKDIR /app
 
 COPY --from=builder /build/target/release/mysql-cdc-engine .
 
-# Default config; override via volume mount or command args
-COPY config.toml .
+# Config is mounted at runtime (see docker-compose.yml).
+# Copy config.example.toml to config.toml and edit it.
 
 # Data dir for checkpoint + output
 VOLUME ["/app/data"]
